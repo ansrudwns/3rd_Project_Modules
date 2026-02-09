@@ -1,0 +1,9 @@
+# Core LLM client
+openai>=1.40.0
+
+# Azure AI Search SDK
+azure-search-documents>=11.6.0
+azure-core>=1.30.0
+
+# Required on some Windows/Python environments for zoneinfo("Asia/Seoul")
+tzdata>=2024.1
