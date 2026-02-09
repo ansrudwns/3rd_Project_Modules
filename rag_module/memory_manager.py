@@ -1,10 +1,14 @@
 from .summarizer import ConversationSummarizer
 from .embedder import TextEmbedder
 from .search_service import MemorySearchService
-from datetime import datetime
-from zoneinfo import ZoneInfo
+from datetime import datetime, timezone, timedelta
 import uuid
 import os
+
+try:
+    from zoneinfo import ZoneInfo
+except Exception:
+    ZoneInfo = None
 
 class MemoryManager:
     """대화 메모리 통합 관리 시스템"""
@@ -27,7 +31,13 @@ class MemoryManager:
                 self.enabled = False
         else:
             print("ℹ️  메모리 시스템 비활성화 (환경 변수 미설정)")
-        self.kst = ZoneInfo("Asia/Seoul")
+        if ZoneInfo is not None:
+            try:
+                self.kst = ZoneInfo("Asia/Seoul")
+            except Exception:
+                self.kst = timezone(timedelta(hours=9))
+        else:
+            self.kst = timezone(timedelta(hours=9))
     
     def _check_credentials(self) -> bool:
         """필수 환경 변수 확인"""
