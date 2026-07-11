@@ -25,12 +25,12 @@ class MemoryManager:
                 self.summarizer = ConversationSummarizer()
                 self.embedder = TextEmbedder()
                 self.search_service = MemorySearchService()
-                print("✅ 메모리 시스템 활성화")
+                print("[MemoryManager] 메모리 시스템 활성화")
             except Exception as e:
-                print(f"⚠️ 메모리 시스템 초기화 실패: {e}")
+                print(f"[MemoryManager] 초기화 실패: {type(e).__name__}")
                 self.enabled = False
         else:
-            print("ℹ️  메모리 시스템 비활성화 (환경 변수 미설정)")
+            print("[MemoryManager] 메모리 시스템 비활성화 (환경 변수 미설정)")
         if ZoneInfo is not None:
             try:
                 self.kst = ZoneInfo("Asia/Seoul")
@@ -61,22 +61,22 @@ class MemoryManager:
             chat_history: logs/chat_history.txt 내용
         """
         if not self.enabled:
-            print("ℹ️  메모리 저장 스킵 (시스템 비활성화)")
-            return
+            print("[MemoryManager] 메모리 저장 스킵 (시스템 비활성화)")
+            return False
         
         if not chat_history or len(chat_history.strip()) < 10:
-            print("ℹ️  대화 내용이 너무 짧아 저장 스킵")
-            return
+            print("[MemoryManager] 대화 내용이 너무 짧아 저장 스킵")
+            return False
         
         try:
-            print("🧠 대화 요약 중...")
+            print("[MemoryManager] 대화 요약 중...")
             
             # 1. 요약 생성
             summary_data = self.summarizer.summarize(chat_history)
             
             if not summary_data["summary"]:
-                print("⚠️ 요약 생성 실패, 저장 중단")
-                return
+                print("[MemoryManager] 요약 생성 실패, 저장 중단")
+                return False
             
             # 2. 임베딩 생성 (요약문 기준)
             embedding = self.embedder.embed(summary_data["summary"])
@@ -94,13 +94,15 @@ class MemoryManager:
             }
             
             # 4. AI Search 업로드
-            self.search_service.upload_memory(memory_doc)
-            print("✅ 메모리 저장 완료")
-            print(f"   📝 요약: {summary_data['summary'][:50]}...")
-            print(f"   🏷️  태그: {', '.join(summary_data['tags'][:3])}")
+            if not self.search_service.upload_memory(memory_doc):
+                print("[MemoryManager] 메모리 저장 실패.")
+                return False
+            print("[MemoryManager] 메모리 저장 완료.")
+            return True
             
         except Exception as e:
-            print(f"❌ 메모리 저장 오류: {e}")
+            print(f"[MemoryManager] 메모리 저장 오류: {type(e).__name__}")
+            return False
     
     def retrieve_relevant_memories(self, current_context: str = "", top_k: int = 20) -> str:
         """
@@ -145,9 +147,9 @@ class MemoryManager:
             
             formatted += "\n---\n"
             
-            print(f"🔍 과거 기억 {len(memories)}개 검색됨")
+            print(f"[MemoryManager] 과거 기억 {len(memories)}개 검색됨")
             return formatted
         
         except Exception as e:
-            print(f"⚠️ 메모리 검색 오류: {e}")
+            print(f"[MemoryManager] 메모리 검색 오류: {type(e).__name__}")
             return ""

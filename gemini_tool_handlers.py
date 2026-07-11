@@ -1,5 +1,5 @@
 import asyncio
-from google.genai import types
+import inspect
 
 class GeminiToolHandlers:
     """
@@ -14,22 +14,50 @@ class GeminiToolHandlers:
     2. 서버에서 이 클래스를 import하여 `handle_tool_call`을 호출하는 방식으로 구현하세요.
     """
 
+    MIN_TIMER_SECONDS = 1
+    MAX_TIMER_SECONDS = 86_400
+
     @staticmethod
     async def handle_set_timer(args: dict, websocket, clients: dict, session):
         """
         [도구 실행]: set_timer
         - 지정된 시간(seconds) 후에 알림을 주는 비동기 태스크를 시작합니다.
         """
-        seconds = int(args.get("seconds", 10))
-        print(f"⏱️ [Tool] 타이머 설정: {seconds}초")
+        raw_seconds = args.get("seconds", 10)
+        if isinstance(raw_seconds, bool):
+            raise ValueError("seconds must be an integer")
+        try:
+            seconds = int(raw_seconds)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("seconds must be an integer") from exc
+        if not GeminiToolHandlers.MIN_TIMER_SECONDS <= seconds <= GeminiToolHandlers.MAX_TIMER_SECONDS:
+            raise ValueError(
+                f"seconds must be between {GeminiToolHandlers.MIN_TIMER_SECONDS} "
+                f"and {GeminiToolHandlers.MAX_TIMER_SECONDS}"
+            )
+
+        state = clients.get(websocket)
+        if not state or state.get("should_stop"):
+            return {
+                "result": "Timer was not started because the client is disconnected.",
+                "status": "CLIENT_UNAVAILABLE",
+            }
+        input_queue = state.get("input_queue")
+        if input_queue is None or not hasattr(input_queue, "put"):
+            return {
+                "result": "Timer was not started because the input queue is unavailable.",
+                "status": "CLIENT_UNAVAILABLE",
+            }
+        print(f"[Tool] 타이머 설정: {seconds}초")
         
         # 1. 비동기 콜백 함수 정의
         async def voice_timer_callback(ws, sec):
             await asyncio.sleep(sec)
             # 웹소켓 연결이 여전히 유효한지 확인
-            if ws in clients and not clients[ws]['should_stop']:
+            current_state = clients.get(ws)
+            if current_state and not current_state.get("should_stop"):
                 # AI에게 '시간이 됐다'고 알리는 시스템 프롬프트 주입
-                await clients[ws]['input_queue'].put(
+                await current_state['input_queue'].put(
                     f"[SYSTEM EVENT: TIMER EXPIRED] The timer for {sec} seconds has finished. You MUST speak now. Say: '약속한 시간이 되었어!' and resume the conversation."
                 )
 
@@ -51,13 +79,17 @@ class GeminiToolHandlers:
         Args:
             emit_capture_request_func: 서버에 정의된 `_emit_capture_request` 함수 (콜백)
         """
-        print("📸 [Tool] 시각 캡처 요청 (capture_visual)")
+        print("[Tool] 시각 캡처 요청 (capture_visual)")
         
         if websocket in clients:
             if clients[websocket].get('visual_on', False):
                 # 실제 캡처 요청 전송 (Backend -> Frontend)
                 # 이 함수는 websocket_server.py에 정의된 것을 전달받아야 함
-                emit_capture_request_func(websocket, "LLM Tool Trigger", reason="llm_tool")
+                emitted = emit_capture_request_func(
+                    websocket, "LLM Tool Trigger", reason="llm_tool"
+                )
+                if inspect.isawaitable(emitted):
+                    await emitted
                 
                 return "Snapshot requested. Wait for image analysis result."
             else:
