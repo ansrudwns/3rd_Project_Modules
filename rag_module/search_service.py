@@ -37,11 +37,11 @@ class MemorySearchService:
         """Create index if missing."""
         try:
             self.index_client.get_index(self.index_name)
-            print(f"✅ 인덱스 확인 완료: '{self.index_name}'")
+            print(f"[MemorySearch] 인덱스 확인 완료: '{self.index_name}'")
         except ResourceNotFoundError:
-            print(f"ℹ️ 인덱스 '{self.index_name}' 없음. 생성 중...")
+            print(f"[MemorySearch] 인덱스 '{self.index_name}' 없음. 생성 중...")
             self._create_index()
-            print(f"✅ 인덱스 생성 완료: '{self.index_name}'")
+            print(f"[MemorySearch] 인덱스 생성 완료: '{self.index_name}'")
             self._reset_search_client()
 
     def _reset_search_client(self):
@@ -64,7 +64,7 @@ class MemorySearchService:
         try:
             self.index_client.get_index(self.index_name)
         except ResourceNotFoundError:
-            print(f"⚠️ 인덱스 재건 필요: '{self.index_name}' 생성")
+            print(f"[MemorySearch] 인덱스 재건 필요: '{self.index_name}' 생성")
             self._create_index()
         self._reset_search_client()
 
@@ -129,32 +129,36 @@ class MemorySearchService:
 
     def upload_memory(self, memory: dict):
         """Upload memory document."""
+        document = dict(memory or {})
+        document["tags"] = self._serialize_list_field(document.get("tags"), ", ")
+        document["facts"] = self._serialize_list_field(document.get("facts"), " | ")
+
+        def upload_once():
+            results = self.search_client.upload_documents([document])
+            if any(not getattr(result, "succeeded", False) for result in results):
+                raise RuntimeError("Azure AI Search rejected a memory document")
+
         try:
-            memory["tags"] = self._serialize_list_field(memory.get("tags"), ", ")
-            memory["facts"] = self._serialize_list_field(memory.get("facts"), " | ")
-
-            print("📡 메모리 업로드:")
-            print(f"   - ID: {memory['id']}")
-            print(f"   - Tags: {memory.get('tags')} (type: {type(memory.get('tags'))})")
-            print(f"   - Facts: {memory.get('facts')} (type: {type(memory.get('facts'))})")
-            print(f"   - Summary: {memory['summary'][:50]}...")
-
-            self.search_client.upload_documents([memory])
-            print(f"✅ 메모리 저장 완료: {memory['id']}")
+            upload_once()
+            print("[MemorySearch] 메모리 저장 완료.")
+            return True
         except Exception as e:
             if self._is_missing_index_error(e):
-                print("⚠️ 인덱스 없음 오류 - 복구 후 재시도")
+                print("[MemorySearch] 인덱스 복구 후 재시도합니다.")
                 try:
                     self._rebuild_index_and_client()
-                    self.search_client.upload_documents([memory])
-                    print(f"✅ 메모리 저장 완료(재시도): {memory['id']}")
-                    return
+                    upload_once()
+                    print("[MemorySearch] 메모리 저장 완료(재시도).")
+                    return True
                 except Exception as retry_error:
-                    print(f"❌ 재시도 실패: {retry_error}")
-                    return
-            print(f"❌ 저장 오류: {e}")
+                    print(f"[MemorySearch] 재시도 실패: {type(retry_error).__name__}")
+                    return False
+            print(f"[MemorySearch] 저장 실패: {type(e).__name__}")
+            return False
 
     def _search_once(self, query_embedding: list[float], top_k: int = 3, filter_mood: str = None) -> list[dict]:
+        if isinstance(top_k, bool) or not isinstance(top_k, int) or not 1 <= top_k <= 50:
+            raise ValueError("top_k must be an integer between 1 and 50")
         vector_query = VectorizedQuery(
             vector=query_embedding,
             k_nearest_neighbors=top_k,
@@ -193,12 +197,12 @@ class MemorySearchService:
             return self._search_once(query_embedding, top_k, filter_mood)
         except Exception as e:
             if self._is_missing_index_error(e):
-                print("⚠️ 인덱스 없음 오류 - 복구 후 재시도")
+                print("[MemorySearch] 인덱스 없음 오류 - 복구 후 재시도")
                 try:
                     self._rebuild_index_and_client()
                     return self._search_once(query_embedding, top_k, filter_mood)
                 except Exception as retry_error:
-                    print(f"❌ 재시도 실패: {retry_error}")
+                    print(f"[MemorySearch] 재시도 실패: {type(retry_error).__name__}")
                     return []
-            print(f"❌ 검색 오류: {e}")
+            print(f"[MemorySearch] 검색 실패: {type(e).__name__}")
             return []

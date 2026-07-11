@@ -33,5 +33,5 @@ class TextEmbedder:
             return response.data[0].embedding
         
         except Exception as e:
-            print(f"❌ 임베딩 생성 실패: {e}")
-            raise RuntimeError(f"Embedding generation failed: {e}") from e
+            print(f"[Embedder] 임베딩 생성 실패: {type(e).__name__}")
+            raise RuntimeError("Embedding generation failed") from e

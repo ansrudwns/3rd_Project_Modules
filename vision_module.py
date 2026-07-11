@@ -21,7 +21,7 @@ class VisionAnalyzer:
         self.filler_cooldown = 15.0
 
         if not self.api_key or not self.endpoint:
-            print("⚠️ [VisionAnalyzer] Azure OpenAI 환경변수가 설정되지 않았습니다.")
+            print("[VisionAnalyzer] Azure OpenAI 환경변수가 설정되지 않았습니다.")
             self.client = None
         else:
             self.client = AzureOpenAI(
@@ -110,8 +110,8 @@ class VisionAnalyzer:
             }
 
         except Exception as e:
-            print(f"❌ [VisionAnalyzer] 분석 중 오류 발생: {e}")
-            return {"error": str(e)}
+            print(f"[VisionAnalyzer] 분석 중 오류 발생: {type(e).__name__}")
+            return {"error": "Vision analysis failed"}
 
     def _parse_vision_kv(self, raw: str) -> dict:
         lines = [line.strip() for line in (raw or "").splitlines() if line.strip()]

@@ -127,14 +127,14 @@ class AzureSTTRecognizer:
         if not self._is_running:
             self.recognizer.start_continuous_recognition_async()
             self._is_running = True
-            print(f"✅ Azure STT 시작됨 (언어: {self.language}, 샘플링: {self.sample_rate}Hz)")
+            print(f"[STT] Azure STT 시작됨 (언어: {self.language}, 샘플링: {self.sample_rate}Hz)")
     
     def stop_recognition(self):
         """음성 인식 종료"""
         if self._is_running:
             self.recognizer.stop_continuous_recognition_async()
             self._is_running = False
-            print("⏹ Azure STT 종료됨")
+            print("[STT] Azure STT 종료됨")
     
     def write_audio(self, audio_bytes: bytes):
         """
@@ -177,11 +177,11 @@ if __name__ == "__main__":
     region = os.getenv('AZURE_SPEECH_REGION')
     
     if not api_key or not region:
-        print("⚠️ 환경 변수를 설정하세요:")
+        print("[STT] 환경 변수를 설정하세요:")
         print("   - AZURE_SPEECH_KEY")
         print("   - AZURE_SPEECH_REGION")
     else:
-        print(f"✅ Azure Speech 자격 증명 확인됨 (Region: {region})")
+        print(f"[STT] Azure Speech 자격 증명 확인됨 (Region: {region})")
         print("\n사용 예제:")
         print("""
 recognizer = AzureSTTRecognizer()
